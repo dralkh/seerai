@@ -2,7 +2,6 @@ import { Assistant } from "./modules/assistant";
 import { BasicExampleFactory } from "./modules/examples";
 import { getString, initLocale } from "./utils/locale";
 import { registerPrefsScripts } from "./modules/preferenceScript";
-import { createZToolkit } from "./utils/ztoolkit";
 import { OcrService } from "./modules/ocr";
 import { initThemeObserver } from "./utils/theme";
 import { registerApiEndpoints } from "./modules/api";
@@ -29,6 +28,20 @@ import {
 import { isIndexableItem } from "./modules/chat/rag/itemSources";
 
 const ocrService = new OcrService();
+
+// Zotero 11 library view hooks are absent from our older Zotero types.
+interface LibraryView {
+  loaded: boolean;
+  getElement(id: string): Element | null;
+  collectionsView: { getSelectedLibraryIDs(): number[] };
+}
+
+type MainWindow = _ZoteroTypes.MainWindow & {
+  ZoteroPane: { libraryViews?: Iterable<LibraryView> };
+};
+
+const windowCleanup = new Map<Window, () => void>();
+const toolbarButtons = new Map<Element, Element>();
 
 async function onStartup() {
   await Promise.all([
@@ -89,10 +102,10 @@ async function onStartup() {
 }
 
 async function onMainWindowLoad(win: _ZoteroTypes.MainWindow): Promise<void> {
-  // Create ztoolkit for every window
-  addon.data.ztoolkit = createZToolkit();
-
-  addon.data.disconnectThemeObserver = initThemeObserver(win);
+  if (windowCleanup.has(win)) return;
+  const disconnectThemeObserver = initThemeObserver(win);
+  const cleanup = [disconnectThemeObserver];
+  windowCleanup.set(win, () => cleanup.forEach((dispose) => dispose()));
 
   win.MozXULElement.insertFTLIfNeeded(
     `${addon.data.config.addonRef}-mainWindow.ftl`,
@@ -101,6 +114,7 @@ async function onMainWindowLoad(win: _ZoteroTypes.MainWindow): Promise<void> {
   // === Context Menu Item ===
   const menuId = "zotero-itemmenu";
   const menu = win.document.getElementById(menuId);
+  const getSelectedItems = () => win.ZoteroPane.getSelectedItems();
   if (menu) {
     const menuItemId = "seerai-datalab-ocr";
 
@@ -117,7 +131,7 @@ async function onMainWindowLoad(win: _ZoteroTypes.MainWindow): Promise<void> {
       generateTagsMenuItem.setAttribute("label", "Generate Tags");
       generateTagsMenuItem.setAttribute("class", "menuitem-iconic");
       generateTagsMenuItem.addEventListener("command", async () => {
-        await processGenerateTagsForSelectedItems();
+        await processGenerateTagsForSelectedItems(getSelectedItems());
       });
       menu.appendChild(generateTagsMenuItem);
     }
@@ -130,7 +144,7 @@ async function onMainWindowLoad(win: _ZoteroTypes.MainWindow): Promise<void> {
       menuItem.setAttribute("label", "Extract with ocr");
       menuItem.setAttribute("class", "menuitem-iconic");
       menuItem.addEventListener("command", async () => {
-        await processSelectedItems();
+        await processSelectedItems(getSelectedItems());
       });
       menu.appendChild(menuItem);
     }
@@ -146,7 +160,7 @@ async function onMainWindowLoad(win: _ZoteroTypes.MainWindow): Promise<void> {
       searchPdfMenu.setAttribute("label", "Search all PDF");
       searchPdfMenu.setAttribute("class", "menuitem-iconic");
       searchPdfMenu.addEventListener("command", async () => {
-        await searchPdfsForSelectedItems();
+        await searchPdfsForSelectedItems(getSelectedItems());
       });
       menu.appendChild(searchPdfMenu);
     }
@@ -164,7 +178,7 @@ async function onMainWindowLoad(win: _ZoteroTypes.MainWindow): Promise<void> {
       addToTableMenu.setAttribute("label", "Add to Table");
       addToTableMenu.setAttribute("class", "menuitem-iconic");
       addToTableMenu.addEventListener("command", async () => {
-        const items = Zotero.getActiveZoteroPane().getSelectedItems();
+        const items = getSelectedItems();
         await Assistant.addItemsToCurrentTable(items);
       });
       menu.appendChild(addToTableMenu);
@@ -183,7 +197,7 @@ async function onMainWindowLoad(win: _ZoteroTypes.MainWindow): Promise<void> {
       removeFromTableMenu.setAttribute("label", "Remove from Tables");
       removeFromTableMenu.setAttribute("class", "menuitem-iconic");
       removeFromTableMenu.addEventListener("command", async () => {
-        const items = Zotero.getActiveZoteroPane().getSelectedItems();
+        const items = getSelectedItems();
         await Assistant.removeItemsFromCurrentTable(items);
       });
       menu.appendChild(removeFromTableMenu);
@@ -203,7 +217,7 @@ async function onMainWindowLoad(win: _ZoteroTypes.MainWindow): Promise<void> {
       );
       addToSRMenu.setAttribute("class", "menuitem-iconic");
       addToSRMenu.addEventListener("command", async () => {
-        const items = Zotero.getActiveZoteroPane().getSelectedItems();
+        const items = getSelectedItems();
         await Assistant.addItemsToSystematicReview(items);
       });
       menu.appendChild(addToSRMenu);
@@ -222,7 +236,7 @@ async function onMainWindowLoad(win: _ZoteroTypes.MainWindow): Promise<void> {
       removeFromSRMenu.setAttribute("label", "Remove from Systematic Review");
       removeFromSRMenu.setAttribute("class", "menuitem-iconic");
       removeFromSRMenu.addEventListener("command", async () => {
-        const items = Zotero.getActiveZoteroPane().getSelectedItems();
+        const items = getSelectedItems();
         await Assistant.removeItemsFromSystematicReview(items);
       });
       menu.appendChild(removeFromSRMenu);
@@ -239,14 +253,14 @@ async function onMainWindowLoad(win: _ZoteroTypes.MainWindow): Promise<void> {
       indexRagMenu.setAttribute("label", "Index for Smart Context");
       indexRagMenu.setAttribute("class", "menuitem-iconic");
       indexRagMenu.addEventListener("command", async () => {
-        await indexSelectedItemsForRAG();
+        await indexSelectedItemsForRAG(getSelectedItems());
       });
       menu.appendChild(indexRagMenu);
     }
 
     // Handle visibility
-    menu.addEventListener("popupshowing", () => {
-      const items = Zotero.getActiveZoteroPane().getSelectedItems();
+    const onShowing = () => {
+      const items = getSelectedItems();
       const hasPdf = items.some((item) => {
         if (
           item.isAttachment() &&
@@ -308,38 +322,88 @@ async function onMainWindowLoad(win: _ZoteroTypes.MainWindow): Promise<void> {
       // Index for Smart Context: regular items and PDF/text attachments
       const hasIndexableItems = items.some((item) => isIndexableItem(item));
       indexRagMenu.hidden = !hasIndexableItems;
+    };
+    menu.addEventListener("popupshowing", onShowing);
+    cleanup.push(() => {
+      menu.removeEventListener("popupshowing", onShowing);
+      for (const node of [
+        generateTagsMenuItem,
+        menuItem,
+        searchPdfMenu,
+        addToTableMenu,
+        removeFromTableMenu,
+        addToSRMenu,
+        removeFromSRMenu,
+        indexRagMenu,
+      ])
+        node.remove();
     });
   }
 
-  // === Toolbar Button ===
-  const toolbarId = "zotero-items-toolbar";
-  const toolbar = win.document.getElementById(toolbarId);
-  if (toolbar) {
-    const buttonId = "seerai-process-all-btn";
-    let button = win.document.getElementById(buttonId) as XUL.ToolBarButton;
-    if (!button) {
-      button = win.document.createXULElement(
-        "toolbarbutton",
-      ) as XUL.ToolBarButton;
-      button.setAttribute("id", buttonId);
-      button.setAttribute("label", "Process All PDFs");
-      button.setAttribute(
-        "tooltiptext",
-        "Extract text from all unprocessed PDFs in this library",
+  const libraryViews = (win as MainWindow).ZoteroPane.libraryViews;
+  if (libraryViews) {
+    // At add-on enable time, views may already be loaded.
+    for (const view of libraryViews) onLibraryViewLoad(win, view);
+  } else {
+    const toolbar = win.document.getElementById("zotero-items-toolbar");
+    if (toolbar) {
+      addLibraryToolbarButton(
+        win,
+        toolbar,
+        () => Zotero.Libraries.userLibraryID,
       );
-      button.addEventListener("command", async () => {
-        await processAllLibraryItems();
-      });
-      toolbar.appendChild(button);
+      cleanup.push(() => removeLibraryToolbarButton(toolbar));
     }
   }
+}
+
+function onLibraryViewLoad(win: _ZoteroTypes.MainWindow, view: LibraryView) {
+  if (!view.loaded) return;
+  const toolbar = view.getElement("zotero-items-toolbar");
+  if (toolbar) {
+    addLibraryToolbarButton(win, toolbar, () => {
+      const libraryIDs = view.collectionsView.getSelectedLibraryIDs();
+      return libraryIDs.length === 1 ? libraryIDs[0] : undefined;
+    });
+  }
+}
+
+function onLibraryViewUnload(view: LibraryView) {
+  const toolbar = view.getElement("zotero-items-toolbar");
+  if (toolbar) removeLibraryToolbarButton(toolbar);
+}
+
+function addLibraryToolbarButton(
+  win: _ZoteroTypes.MainWindow,
+  toolbar: Element,
+  getLibraryID: () => number | undefined,
+) {
+  if (toolbarButtons.has(toolbar)) return;
+
+  const button = win.document.createXULElement("toolbarbutton");
+  button.classList.add("seerai-process-all-btn");
+  button.setAttribute("label", "Process All PDFs");
+  button.setAttribute(
+    "tooltiptext",
+    "Extract text from all unprocessed PDFs in this library",
+  );
+  button.addEventListener("command", async () => {
+    const libraryID = getLibraryID();
+    if (libraryID !== undefined) await processAllLibraryItems(libraryID, win);
+  });
+  toolbar.appendChild(button);
+  toolbarButtons.set(toolbar, button);
+}
+
+function removeLibraryToolbarButton(toolbar: Element) {
+  toolbarButtons.get(toolbar)?.remove();
+  toolbarButtons.delete(toolbar);
 }
 
 /**
  * Process selected items: collect unique parent items, skip those with existing notes.
  */
-async function processSelectedItems() {
-  const items = Zotero.getActiveZoteroPane().getSelectedItems();
+async function processSelectedItems(items: Zotero.Item[]) {
   ztoolkit.log(`DataLab: Selected ${items.length} items`);
 
   // Collect unique parent items
@@ -410,8 +474,7 @@ async function processSelectedItems() {
  * Search for PDFs for selected items that don't have PDF attachments
  * Uses concurrent processing with timeout, retry, and Semantic Scholar title search
  */
-async function searchPdfsForSelectedItems() {
-  const items = Zotero.getActiveZoteroPane().getSelectedItems();
+async function searchPdfsForSelectedItems(items: Zotero.Item[]) {
   ztoolkit.log(`Search PDF: Selected ${items.length} items`);
 
   // Filter items without PDF but with identifiers OR title (for SS title search)
@@ -530,8 +593,7 @@ async function searchPdfsForSelectedItems() {
 /**
  * Pre-index the selected items for Smart Context (RAG), with a progress window.
  */
-async function indexSelectedItemsForRAG() {
-  const items = Zotero.getActiveZoteroPane().getSelectedItems();
+async function indexSelectedItemsForRAG(items: Zotero.Item[]) {
   const indexable = items.filter((item) => isIndexableItem(item));
   if (indexable.length === 0) {
     ztoolkit.log("Smart Context indexing: no indexable items selected");
@@ -575,8 +637,7 @@ async function indexSelectedItemsForRAG() {
 /**
  * Process all items in the current library that have PDF attachments but no existing note.
  */
-async function processAllLibraryItems() {
-  const libraryID = Zotero.Libraries.userLibraryID;
+async function processAllLibraryItems(libraryID: number, win: Window) {
   ztoolkit.log(`DataLab: Processing all PDFs in library ${libraryID}`);
 
   // Get all regular items in the library
@@ -607,7 +668,7 @@ async function processAllLibraryItems() {
   }
 
   // Confirm with user
-  const proceed = Zotero.getMainWindow().confirm(
+  const proceed = win.confirm(
     `Process ${parentItems.length} items? This may take a while.`,
   );
   if (!proceed) return;
@@ -654,8 +715,7 @@ async function processParentItemsInBatches(parentItems: Zotero.Item[]) {
 /**
  * Process selected items to generate tags
  */
-async function processGenerateTagsForSelectedItems() {
-  const items = Zotero.getActiveZoteroPane().getSelectedItems();
+async function processGenerateTagsForSelectedItems(items: Zotero.Item[]) {
   const regularItems = items.filter((i) => i.isRegularItem());
 
   if (regularItems.length === 0) {
@@ -734,13 +794,15 @@ async function processGenerateTagsForSelectedItems() {
 }
 
 async function onMainWindowUnload(win: Window): Promise<void> {
-  addon.data.disconnectThemeObserver?.();
-  addon.data.ztoolkit.unregisterAll();
-  addon.data.dialog?.window?.close();
+  windowCleanup.get(win)?.();
+  windowCleanup.delete(win);
 }
 
 function onShutdown(): void {
   stopBackgroundIndexer();
+  for (const win of windowCleanup.keys()) onMainWindowUnload(win);
+  for (const toolbar of toolbarButtons.keys())
+    removeLibraryToolbarButton(toolbar);
   addon.data.ztoolkit.unregisterAll();
   addon.data.dialog?.window?.close();
   addon.data.alive = false;
@@ -800,7 +862,7 @@ async function onNotify(
 async function onPrefsEvent(type: string, data: { [key: string]: any }) {
   switch (type) {
     case "load":
-      registerPrefsScripts(data.window);
+      await registerPrefsScripts(data.window);
       break;
     default:
       return;
@@ -824,6 +886,8 @@ export default {
   onShutdown,
   onMainWindowLoad,
   onMainWindowUnload,
+  onLibraryViewLoad,
+  onLibraryViewUnload,
   onNotify,
   onPrefsEvent,
   onShortcuts,

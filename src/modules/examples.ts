@@ -75,6 +75,9 @@ export class BasicExampleFactory {
         "chrome://" + addon.data.config.addonRef + "/content/preferences.xhtml",
       label: getString("prefs-title"),
       image: `chrome://${addon.data.config.addonRef}/content/icons/icon-20.png`,
+      scripts: [
+        `chrome://${addon.data.config.addonRef}/content/preferences.js`,
+      ],
       stylesheets: [
         `chrome://${addon.data.config.addonRef}/content/preferences.css`,
       ],
@@ -518,8 +521,7 @@ export class PromptExampleFactory {
                     type: "click",
                     listener: () => {
                       prompt.promptNode.style.display = "none";
-                      ztoolkit.getGlobal("Zotero_Tabs").select("zotero-pane");
-                      ztoolkit.getGlobal("ZoteroPane").selectItem(item.id);
+                      window.ZoteroPane.selectItem(item.id);
                     },
                   },
                 ],

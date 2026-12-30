@@ -5,7 +5,6 @@
 <groupbox
   id="seerai-ai-settings"
   data-search-strings-raw="AI, models, providers, OpenAI, Anthropic, Gemini, embeddings, image, video, speech, transcription, MCP, Claude Desktop, export, import, OCR, DataLab, Mistral, Semantic Scholar, web search, Firecrawl, Tavily, NanoGPT, You.com, table, RAG, reranker, Jina, Cohere, retrieval, evaluation, cloud storage, Google Drive, Dropbox, OneDrive, Box, Nextcloud"
-  onload="Zotero.__addonInstance__.hooks.onPrefsEvent('load', { window })"
 >
   <html:div
     id="__addonRef__-provider-settings"
@@ -172,10 +171,7 @@
           <html:a
             href="https://console.cloud.google.com/apis/credentials"
             style="color: #0066cc; text-decoration: underline; cursor: pointer"
-            onclick="
-              Zotero.launchURL(this.href);
-              return false;
-            "
+            class="seerai-external-link"
             >Google Cloud Console</html:a
           >
         </html:p>
@@ -262,10 +258,7 @@
           <html:a
             href="https://www.dropbox.com/developers/apps"
             style="color: #0066cc; text-decoration: underline; cursor: pointer"
-            onclick="
-              Zotero.launchURL(this.href);
-              return false;
-            "
+            class="seerai-external-link"
             >Dropbox App Console</html:a
           >
         </html:p>
@@ -360,10 +353,7 @@
           <html:a
             href="https://app.box.com/developers/console"
             style="color: #0066cc; text-decoration: underline; cursor: pointer"
-            onclick="
-              Zotero.launchURL(this.href);
-              return false;
-            "
+            class="seerai-external-link"
             >Box Developer Console</html:a
           >
         </html:p>
@@ -458,10 +448,7 @@
           <html:a
             href="https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade"
             style="color: #0066cc; text-decoration: underline; cursor: pointer"
-            onclick="
-              Zotero.launchURL(this.href);
-              return false;
-            "
+            class="seerai-external-link"
             >Azure App Registrations</html:a
           >
           <br />Scopes: Files.Read.All, offline_access
@@ -524,10 +511,7 @@
           <html:a
             href="https://docs.nextcloud.com/server/latest/user_manual/en/session_management.html"
             style="color: #0066cc; text-decoration: underline; cursor: pointer"
-            onclick="
-              Zotero.launchURL(this.href);
-              return false;
-            "
+            class="seerai-external-link"
             >Security Settings</html:a
           >
           (Profile → Security → App Passwords).

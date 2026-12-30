@@ -21,7 +21,6 @@ class Addon {
       rows: Array<{ [dataKey: string]: string }>;
     };
     dialog?: DialogHelper;
-    disconnectThemeObserver?: () => void;
   };
   // Lifecycle hooks
   public hooks: typeof hooks;

@@ -209,7 +209,7 @@ export function safeFileSlug(name: string): string {
  */
 export async function saveReviewExport(
   baseName: string,
-  extension: "md" | "csv",
+  extension: "md" | "csv" | "json",
   content: string,
 ): Promise<string> {
   const dir = PathUtils.join(

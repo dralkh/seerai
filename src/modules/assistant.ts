@@ -3266,6 +3266,8 @@ export class Assistant {
         container.style.minWidth = "0";
 
         if (!isDetachedWindow) {
+          // Keep the assistant's intrinsic width from enlarging Zotero's item pane.
+          container.style.contain = "inline-size";
           container.style.height = "calc(100vh - 150px)";
           container.style.overflow = "hidden";
         } else {
@@ -3550,6 +3552,7 @@ export class Assistant {
       properties: { className: "tab-bar" },
       styles: {
         display: "flex",
+        flexWrap: "wrap",
         gap: "0",
         flexShrink: "0",
         borderBottom: "1px solid var(--border-primary)",
@@ -5652,7 +5655,7 @@ export class Assistant {
     // === WORKSPACE EDITOR CONTAINER ===
     const workspaceEditorContainer = doc.createElement("div");
     workspaceEditorContainer.className = "workspace-editor-container";
-    const editorManager = WorkspaceEditorManager.getInstance();
+    const editorManager = new WorkspaceEditorManager();
     editorManager.createEditorContainer(doc, workspaceEditorContainer);
 
     const makeOnFileClick = (
@@ -27755,7 +27758,7 @@ ${tableRows}  </tbody>
     onRemove: () => void,
   ): HTMLElement {
     // Detect dark mode using Zotero's theme
-    const isDark = getTheme() === "dark";
+    const isDark = getTheme(doc) === "dark";
 
     // Get chip colors based on theme
     const chipColors = this.getChipColors(config.className, isDark);

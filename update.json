@@ -3,6 +3,17 @@
     "seerai@zotero.org": {
       "updates": [
         {
+          "version": "1.9.50",
+          "update_link": "https://github.com/dralkh/seerai/releases/download/1.9.50/seerai.xpi",
+          "update_hash": "sha512:7bc735893dc9e72910468fe15f1e03ceef2b10091c8fc0b5452d533218225c7a8732ff4739c420c5c3c435e37d502c3699bbbf81fdbe3ebe289ba7936b100624",
+          "applications": {
+            "zotero": {
+              "strict_min_version": "8.0",
+              "strict_max_version": "11.*"
+            }
+          }
+        },
+        {
           "version": "1.9.43",
           "update_link": "https://github.com/dralkh/seerai/releases/download/1.9.43/seerai.xpi",
           "update_hash": "sha512:7455f6bbdc449989f8b7d8d046d695927a440537048536bc7fb5b091bed050bb0ba1ea2cdb128fa98441006723a3dc428db32b009ed2e5aae9925f25e0eb0c70",

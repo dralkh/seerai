@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-**seerai** is an intelligent research assistant plugin for Zotero 8–10 that integrates AI-powered chat, federated scholarly search, RAG, OCR, systematic review, cloud storage, an agent skills library, and structured data extraction into the research workflow. The repo is a monorepo containing:
+**seerai** is an intelligent research assistant plugin for Zotero 8–11 that integrates AI-powered chat, federated scholarly search, RAG, OCR, systematic review, cloud storage, an agent skills library, and structured data extraction into the research workflow. The repo is a monorepo containing:
 
 - **Zotero Plugin** (`src/`, `addon/`) — runs inside Zotero's Firefox-based runtime (NOT Node.js)
 - **MCP Server** (`mcp-server/`) — standalone Node.js server exposing Zotero tools via Model Context Protocol
@@ -41,7 +41,7 @@ cd mcp-server && npm run start    # Run compiled MCP server
 | ------------------ | ------------------------------------------------------------ |
 | Language           | TypeScript                                                   |
 | Build              | esbuild (target: firefox128), zotero-plugin-scaffold v0.8    |
-| Plugin Runtime     | Zotero 8–10 (Firefox 128/140-based SpiderMonkey engine)      |
+| Plugin Runtime     | Zotero 8–11 (Firefox 128/140/153-based SpiderMonkey engine)  |
 | Validation         | Zod v4 (plugin), Zod v3 (MCP server)                         |
 | Plugin Toolkit     | zotero-plugin-toolkit v5 (^5.1.0-beta.13)                    |
 | Types              | zotero-types v4 (^4.1.0-beta.8)                              |
@@ -64,7 +64,7 @@ seerai/
 │   │   ├── zoteroPane.css      # Plugin pane styles
 │   │   └── icons/
 │   ├── locale/                 # Fluent l10n (en-US, zh-CN)
-│   ├── manifest.json           # WebExtension manifest (Zotero 8–10, max 10.0.*)
+│   ├── manifest.json           # WebExtension manifest (Zotero 8–11, max 11.*)
 │   └── prefs.js                # Default prefs for dev environment
 ├── src/
 │   ├── index.ts                # Entry point: registers addon on Zotero global
@@ -439,7 +439,7 @@ chunker.ts → embeddingService.ts → vectorStore.ts → retrievalEngine.ts
 
 ### Zotero 10 Compatibility
 
-- `addon/manifest.json` declares `strict_max_version: "10.0.*"`. Zotero 10 enforces it (`extensions.strictCompatibility=false` no longer bypasses the check for WebExtension add-ons).
+- `addon/manifest.json` declares `strict_max_version: "11.*"`. Stable Zotero enforces the declared range (`extensions.strictCompatibility=false` no longer bypasses the check for WebExtension add-ons).
 - Zotero 10 removed the singular selection getters (`ZoteroPane.getSelectedCollection()`, `getSelectedLibraryID()`, …) — they now throw. Use the plural getters (`getSelectedCollections()`, `getSelectedLibraryIDs()`) with a feature-detect fallback to the singular ones for Zotero 8/9. See `Assistant.resolveSelectionScope` and `integrationSettings.ts:getActiveCollection`.
 - `Zotero.FullText.indexItems()` and `Zotero.Utilities.Internal.exec/subprocess` still exist in Zotero 10 (verified against the 10.0 branch).
 - The local HTTP server now drops browser-like requests unless they send a `Zotero-Allowed-Request` header; the bundled MCP client (`mcp-server/src/zoteroClient.ts`) sends it. In-process `fetch` from Zotero is also browser-like, so in-Zotero tests must register endpoints under `/test/…` (explicitly exempt) — see `test/embeddingLocalServerZotero.test.ts`.

@@ -224,20 +224,12 @@ interface EditorTab {
 }
 
 export class WorkspaceEditorManager {
-  private static instance: WorkspaceEditorManager;
   private openTabs: Map<string, EditorTab> = new Map();
   private activePath: string | null = null;
   private container: HTMLElement | null = null;
   private tabBar: HTMLElement | null = null;
   private contentArea: HTMLElement | null = null;
   private doc: Document | null = null;
-
-  static getInstance(): WorkspaceEditorManager {
-    if (!WorkspaceEditorManager.instance) {
-      WorkspaceEditorManager.instance = new WorkspaceEditorManager();
-    }
-    return WorkspaceEditorManager.instance;
-  }
 
   closeAll(): void {
     // Clean up blob URLs

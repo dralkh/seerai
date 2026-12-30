@@ -554,25 +554,9 @@ function invalidateItemCache(id?: number): void {
 }
 
 function selectItemInZotero(itemId: number): void {
-  try {
-    const tabs = ztoolkit.getGlobal("Zotero_Tabs");
-    if (tabs && typeof tabs.select === "function") {
-      tabs.select("zotero-pane");
-    }
-  } catch {
-    // ignore
-  }
-  try {
-    const zp = ztoolkit.getGlobal("ZoteroPane");
-    if (zp && typeof zp.selectItem === "function") {
-      zp.selectItem(itemId);
-      return;
-    }
-  } catch {
-    // ignore
-  }
-  const zp2 = Zotero.getActiveZoteroPane();
-  if (zp2) zp2.selectItem(itemId);
+  const pane =
+    Zotero.getMainWindow()?.ZoteroPane ?? Zotero.getActiveZoteroPane();
+  void pane?.selectItem(itemId);
 }
 
 async function openFirstPdfAttachment(itemId: number): Promise<boolean> {
@@ -589,10 +573,6 @@ async function openFirstPdfAttachment(itemId: number): Promise<boolean> {
       attachment.isPDFAttachment()
     ) {
       try {
-        const tabs = ztoolkit.getGlobal("Zotero_Tabs");
-        if (tabs && typeof tabs.select === "function") {
-          tabs.select("zotero-pane");
-        }
         await Zotero.Reader.open(attachment.id);
         return true;
       } catch {
@@ -10171,32 +10151,23 @@ function openCriteriaModal(doc: Document): void {
     const exportButton = doc.createElement("button");
     exportButton.textContent = "Export";
     exportButton.style.cssText = buttonStyle;
-    exportButton.addEventListener("click", () => {
+    exportButton.addEventListener("click", async () => {
       const selected = protocolPresets.find(
         (candidate) => candidate.id === selectedPresetId,
       );
-      let preset: ProtocolPreset;
-      let exportName: string;
-      if (selected) {
-        preset = selected;
-        exportName = selected.name;
-      } else {
-        exportName = presetNameInput.value.trim() || "protocol";
-        preset = revisionToProtocolPreset(draft, exportName);
+      const exportName =
+        selected?.name ?? (presetNameInput.value.trim() || "protocol");
+      const preset = selected ?? revisionToProtocolPreset(draft, exportName);
+      try {
+        const path = await saveReviewExport(
+          exportName,
+          "json",
+          protocolPresetToJson(preset),
+        );
+        toast(doc, `Saved to ${path}`);
+      } catch (error) {
+        toast(doc, `Save failed: ${(error as Error).message}`);
       }
-      const json = protocolPresetToJson(preset);
-      const blob = new Blob([json], { type: "application/json" });
-      const url = doc.defaultView?.URL.createObjectURL(blob);
-      if (!url) return;
-      const a = doc.createElement("a");
-      a.href = url;
-      a.download = `${exportName.replace(/[^a-z0-9_-]+/gi, "_") || "protocol"}.json`;
-      a.style.display = "none";
-      appendToBody(doc, a);
-      a.click();
-      a.remove();
-      doc.defaultView?.URL.revokeObjectURL(url);
-      toast(doc, "Protocol exported");
     });
     presetBar.appendChild(exportButton);
     const importButton = doc.createElement("button");

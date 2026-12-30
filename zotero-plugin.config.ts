@@ -1,6 +1,7 @@
 import { defineConfig } from "zotero-plugin-scaffold";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import pkg from "./package.json";
 import path from "path";
 
@@ -83,6 +84,47 @@ export default defineConfig({
         target: "firefox128",
         outfile: `.scaffold/build/addon/content/scripts/${pkg.config.addonRef}.js`,
         plugins: [
+          {
+            name: "bluebird-frozen-error",
+            setup(build) {
+              // Mammoth uses Bluebird 3.4.7. Keep its module-local errors and
+              // SpiderMonkey stack handling when Gecko freezes the native Error.
+              const patches: Record<string, [string, string]> = {
+                "errors.js": [
+                  'es5.defineProperty(Error, "__BluebirdErrorTypes__", {',
+                  'if (Object.isExtensible(Error)) es5.defineProperty(Error, "__BluebirdErrorTypes__", {',
+                ],
+                "util.js": [
+                  'Error["__BluebirdErrorTypes__"].OperationalError',
+                  'require("./errors").OperationalError',
+                ],
+                "debuggability.js": [
+                  'typeof Error.stackTraceLimit === "number"',
+                  'Object.getOwnPropertyDescriptor(Error, "stackTraceLimit")?.writable === true && typeof Error.stackTraceLimit === "number"',
+                ],
+              };
+              build.onLoad(
+                {
+                  filter:
+                    /[/\\]bluebird[/\\]js[/\\]release[/\\](errors|util|debuggability)\.js$/,
+                },
+                async ({ path: filename }) => {
+                  const source = await readFile(filename, "utf8");
+                  const [original, replacement] =
+                    patches[path.basename(filename)];
+                  if (!source.includes(original)) {
+                    throw new Error(
+                      `Review the Bluebird compatibility patch for ${filename}`,
+                    );
+                  }
+                  return {
+                    contents: source.replaceAll(original, replacement),
+                    loader: "js",
+                  };
+                },
+              );
+            },
+          },
           {
             name: "isomorphic-git-esm",
             setup(build) {

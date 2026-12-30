@@ -7,7 +7,10 @@
 
 <p align="center">
   <a href="https://www.zotero.org">
-    <img src="https://img.shields.io/badge/Zotero-10.x-brightgreen" />
+    <img src="https://img.shields.io/badge/Zotero-8-brightgreen" alt="Supports Zotero 8" />
+    <img src="https://img.shields.io/badge/Zotero-9-brightgreen" alt="Supports Zotero 9" />
+    <img src="https://img.shields.io/badge/Zotero-10-brightgreen" alt="Supports Zotero 10" />
+    <img src="https://img.shields.io/badge/Zotero-11-brightgreen" alt="Supports Zotero 11" />
   </a>
   <a href="https://opensource.org/licenses/MIT">
     <img src="https://img.shields.io/badge/License-MIT-blue.svg" />
@@ -41,7 +44,7 @@
   </a>
 </p>
 
-**seerai** is an intelligent research assistant plugin for Zotero 9/10 that integrates AI-powered chat, advanced search, structured data extraction, and systematic review workflows directly into your research workflow. Chat with your papers, extract structured data, run PRISMA-style reviews, and accelerate your literature review with a local-first, privacy-focused design.
+**seerai** is an intelligent research assistant plugin for Zotero 8–11 that integrates AI-powered chat, advanced search, structured data extraction, and systematic review workflows directly into your research workflow. Chat with your papers, extract structured data, run PRISMA-style reviews, and accelerate your literature review with a local-first, privacy-focused design.
 
 ---
 
@@ -336,7 +339,7 @@ This mode requires sophisticated models with strong tool/function-calling capabi
 ### Prerequisites
 
 - Node.js 18+
-- Zotero 9 or 10
+- Zotero 8, 9, 10, or 11
 
 ### Project Structure
 
